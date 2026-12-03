@@ -25,7 +25,7 @@ I used a two-way ANOVA to compare content types across reporting periods and lin
 
 ## How to run the code
 
-Open this project folder in Positron. If the packages are not installed, run this once in the **R Console**:
+Open this project folder in Positron. If the packages are not installed, run this once in the R Console:
 
 ```r
 install.packages(c("tidytuesdayR", "dplyr", "ggplot2"))
