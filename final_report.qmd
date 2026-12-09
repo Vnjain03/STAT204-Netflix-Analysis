@@ -1,0 +1,162 @@
+---
+title: "What Have We Been Watching on Netflix?"
+subtitle: "Release timing, global availability, and differences between movies and TV shows"
+short-title: "Netflix Engagement Analysis"
+author:
+  - name: "Vanshika Jain"
+    affiliations:
+      - name: "University of California, Santa Cruz"
+date: "2026-12-08"
+abstract: |
+  I analyzed Netflix's engagement data from July 2023 through June 2025 to examine if release timing, global availability, and content type are associated with estimated views. The combined dataset contained 63,924 title-report rows and 63,900 were retained for the main analysis. Plots, two-way ANOVA, and linear regression showed higher reported views among globally available titles and differences between movies and TV shows that varied by reporting period. However a concentration at 100,000 reported views, missing release dates, repeated titles, and departures from regression assumptions limit the interpretation. A sensitivity analysis showed that the size of the global-availability association changed very much after excluding the minimum valued observations.
+keywords: [Netflix, audience engagement, exploratory data analysis, ANOVA, linear regression]
+keywords-formatted: [Netflix, audience engagement, exploratory data analysis, ANOVA, linear regression]
+journal:
+  suppress:
+    - headings
+    - footer
+  include-jss-layout: false
+format:
+  jss-pdf:
+    keep-tex: true
+bibliography: references.bib
+cite-method: natbib
+link-citations: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: analysis-computation
+#| include: false
+source("netflix_analysis.R", echo = FALSE)
+```
+
+## Introduction
+
+I wanted to understand Netflix viewing apart what appears on my own home page. Netflix publishes six-month engagement reports, defining estimated views as hours viewed divided by runtime, not the number of unique viewers [@netflix2024; @netflix2025]. These reports show how title level viewing performance differs but they cannot explain individual viewing decisions.
+
+I used the Netflix dataset from TidyTuesday from July 29, 2025 [@tidytuesday2025]. It covers July 2023 to January 2025, with 36,121 movie rows and 27,803 TV-show rows (63,924 before cleaning). Each source file has eight fields: source, report, title, global availability, release date, hours viewed, runtime, and estimated views. Rows are title-report observations, not necessarily unique titles because a title may appear in more than one period (total 4 periods).
+
+My three questions were: (1) Do newer titles generally receive more views than older ones? (2) Is global availability associated with higher views? (3) How do movies and TV shows compare across reporting periods? I used exploratory data analysis (EDA), regression, and two-way ANOVA to answer these questions, while paying attention to limitations in the data and model assumptions.
+
+## Exploratory Data Analysis
+
+After combining the files, I removed 24 rows without views, leaving 63,900 title-report rows. I also defined a separate availability complete sample for the main regression. Both contain 63,900 rows because all 18 rows with missing availability also lack views. The median number of estimated views was 300,000, the mean 1,504,426, and the maximum 164.7 million. Viewing hours had a median of 1.0 million and a mean of 5.84 million. These differences tell that highly viewed titles pull the means upward.
+
+**Missingness was the main data-quality problem.** Release dates were absent in 29,396 of 36,121 movie rows (81.38%) and 14,033 of 27,803 TV-show rows (50.47%). As seen in Figure 1. Because missing dates may be related to the kinds of titles that appear in the reports, I treated release timing as a separate, limited analysis rather than assuming that observed dates represent every title [@littlerubin2019].
+
+![](figures/netflix_01_missing_dates.png){width=62%}
+
+Figure 2 shows the distribution after I transformed the outcome to log(views + 1). The transformation reduces the influence of very large values but does not make the distribution normal. 20,586 of 63,900 rows (32.22%) have exactly 100,000 estimated views, the minimum observed value. This concentration with rounded reported values create a spike at the low end that matters for modeling and diagnostics. I checked repeated title names as another potential source of non-independent observations.
+
+![](figures/netflix_02_distribution.png){width=64%}
+
+## Methods
+
+I modeled $Y_i=\log(\mathrm{views}_i+1)$ because raw views had a long right tail. Following peer feedback, the ANOVA and release analysis require recorded views, the main global-availability model additionally requires observed availability. Both samples have 63,900 rows here, but the distinction clarifies each model's data requirements. These observational models describe associations, not causal effects.
+
+To assess the second question, I fitted the multiple linear regression
+
+$$
+Y_i=\beta_0+\beta_1G_i+\beta_2T_i+\sum_{k=2}^{4}\gamma_k P_{ik}+\varepsilon_i,
+$$
+
+where $G_i$ indicates global availability, $T_i$ indicates TV show, and $P_{ik}$ are indicators for the three periods after 2023 H2. The reference categories are - not globally available, movie and 2023 H2. I summarized coefficients with 95% confidence intervals and used $100(e^\beta-1)$ to interpret differences on the multiplicative scale of estimated views plus one.
+
+For the third question, I used a two-way ANOVA,
+$Y_i=\mu+\alpha_{T_i}+\delta_{P_i}+(\alpha\delta)_{T_iP_i}+\varepsilon_i$.
+The interaction tests whether differences in mean log-views between movies and TV shows vary by reporting period. I examined the interaction before interpreting the sequential main effect tests from summary(aov()), because the group sizes are unequal.
+
+For the first question, I focused on 2025 H1 rows with recorded release dates and fitted $Y_i=\theta_0+\theta_1A_i+\theta_2T_i+\varepsilon_i$, where $A_i$ is years from the release date to June 30, 2025. This is an exploratory comparison, not a model of lifetime title popularity. I also refitted the main regression after removing rows with exactly 100,000 views as a sensitivity analysis.
+
+I checked residuals versus fitted values, Q-Q plots, scale-location, and leverage. Regression inference assumes independent errors, approximately constant variance, and an appropriate mean model, normal residuals underpin small sample tests. Analysis was performed in R [@rcore2026], I I used tidytuesdayR to import data and dplyr and ggplot2 for cleaning and figures [@wickham2019; @wickham2016].
+
+## Results
+
+### Global availability and viewing performance
+
+As shown in Figure 3, globally available titles had higher median log-views among both movies and TV shows. In the adjusted regression the global-availability coefficient is 0.8149. Exponentiating gives a ratio of 2.26 for the model implied geometric mean of views plus one, comparing global with non-global titles at fixed content type and reporting period. This is a good association, but the global distribution may itself reflect a title's expected popularity, I cannot interpret it causally.
+
+![](figures/netflix_03_availability.png){width=65%}
+
+The main model explained only 6.95% of the variation in log-views ($R^2=0.0695$). Its TV-show coefficient, 0.0659 (95% CI 0.0438--0.0879), corresponds to approximately 6.8% higher geometric mean of views plus one, after adjustment. Table 1 summarizes the modeled comparisons. (these are not the raw median differences.)
+
+| Predictor vs reference | Coefficient (95% CI) | Approx. change in views + 1 |
+|:--|--:|--:|
+| Globally available: Yes | 0.815 (0.791, 0.839) | +125.9% |
+| TV show (vs movie) | 0.066 (0.044, 0.088) | +6.8% |
+| 2024 H1 (vs 2023 H2) | 0.031 (0.001, 0.061) | +3.2% |
+| 2024 H2 (vs 2023 H2) | 0.033 (0.003, 0.063) | +3.4% |
+| 2025 H1 (vs 2023 H2) | -0.011 (-0.041, 0.019) | -1.1% |
+
+*Table 1. Adjusted regression associations (conventional 95% confidence intervals). Percentage estimates refer to the multiplicative scale of views + 1*
+
+### Movies, TV shows, and reporting periods
+
+As shown in Figure 4, TV shows had higher median estimated views in all four periods: 500,000 versus 200,000 (shows versus movies) in 2023 H2 and 400,000 versus 300,000 in each later period. These are medians among listed title-report rows, not Netflix-wide totals or the longitudinal trajectories for the same titles.
+
+![](figures/netflix_04_periods.png){width=64%}
+
+The two-way ANOVA found a content type × reporting period interaction, F(3,63892)=6.294, p=0.00029 under conventional assumptions. Figure 6 plots the corresponding mean log-views: TV shows start higher, and the gap narrows over reporting periods. The y-axis makes modest differences appear visually larger, so the values rather than line steepness should guide interpretation. The sequential ANOVA test for report alone was F(3,63892)=2.326, p=0.0726, because of the interaction, neither main effect should be read as a uniform difference in every period.
+
+![](figures/netflix_06_anova_means.png){width=64%}
+
+### Release timing
+
+Figure 5 shows a positive fitted trend between calendar release date and log-views among titles with known release dates in 2025 H1. The companion regression included 5,474 rows (1,732 movie rows and 3,742 TV-show rows). Its estimated years-since-release slope was -0.1532 (approximately 95% CI -0.1673 to -0.1391, p<0.001). At fixed content type, one additional year since release corresponded to approximately 14.2% lower geometric mean of estimated views plus one. The model $R^2$ was 8.35%. This pattern cannot be generalized confidently to titles with missing release dates, and later-release titles may have different exposure within the period.
+
+![](figures/netflix_05_release_dates.png){width=65%}
+
+### Diagnostics and sensitivity
+
+The residuals-versus-fitted plot had distinct vertical groups, as expected with categorical predictors (Appendix Figure A1). The Q-Q plot showed strong deviations from its reference line (Appendix Figure A2), so approximate residual normality was in doubt even after logging views. Repeated titles also mean that ordinary independent-error standard errors, confidence intervals, and p-values may be optimistic. I therefore treat the test results as descriptive evidence rather than definitive population level inference.
+
+For floor sensitivity check, after excluding 20,586 rows with 100,000 views, 43,314 remained. The global-availability coefficient decreased from 0.8149 to 0.4648 (roughly 126% versus 59% on the transformed multiplicative scale), $R^2$ fell from 6.95% to 3.35%. The TV-show coefficient also changed sign (0.0659 to -0.1842). This is not proof that the original model is wrong, it compares different subsets. It does show that conclusions depend on how the low-view concentration is handled.
+
+## Discussion and Conclusion
+
+The results answer the original questions, but not equally strongly. Newer releases tended to have higher reported views among the subset with known dates in 2025 H1, although the high rate of missing dates limits that finding. Global availability had a substantial positive adjusted association with viewing performance, but the sensitivity analysis showed that its size was not stable when the minimum-valued rows were excluded. TV shows had higher raw median views than movies throughout the four periods, and the ANOVA interaction suggested that the difference in mean log-views varied over time.
+
+The data lack marketing, genre, and audience-size information, while repeated title names raise independence concerns. Following peer review, I recorded post-filter row counts, applied model-specific cleaning, explained analytical choices in the code, and tested sensitivity to the minimum-view concentration. Filtering refinements did not change the results because every row missing availability also lacked views. Future work could address repeated observations, recover release dates, and add reliable genre information.
+
+A statistically significant coefficient does not necessarily mean a model explains viewing habits. The plots, effect sizes, diagnostics, and sensitivity analysis together provide a more whole picture of Netflix engagement. I have included the reproducibility details and the AI-use disclosure in the appendix.
+
+\clearpage
+
+## References {.unnumbered}
+
+::: {#refs}
+:::
+
+\clearpage
+
+## Appendix: Reproducibility and diagnostics {.unnumbered}
+
+### Reproducibility and AI-use disclosure {.unnumbered}
+
+The public TidyTuesday data are imported with relative paths. `netflix_analysis.R` creates the `figures/` folder, regenerates all six exploratory plots and two diagnostic plots, checks row counts after model-specific filtering, and produces the model summaries. The source and its commit history are available at [GitHub: STAT204-Netflix-Analysis](https://github.com/Vnjain03/STAT204-Netflix-Analysis). Netflix and TidyTuesday are credited as data sources, no independent license for Netflix's underlying data is implied.
+
+**AI-use disclosure.** I used ChatGPT to format and organize presentation materials and this report and check my code. 
+
+### R session information {.unnumbered}
+
+The following output is generated when Quarto renders the report in R and documents package versions, platform, and R version.
+
+```{r}
+#| label: app-session
+#| echo: true
+sessionInfo()
+```
+
+### Diagnostic figures {.unnumbered}
+
+**Appendix Figure A1.** Residuals versus fitted values for the main regression. The stacks reflect combinations of categorical predictors.
+
+![](figures/diagnostic_residuals.png){width=70%}
+
+**Appendix Figure A2.** Normal Q-Q plot of standardized residuals from the main regression. Strong departures from the reference line are seen.
+
+![](figures/diagnostic_qq.png){width=70%}
