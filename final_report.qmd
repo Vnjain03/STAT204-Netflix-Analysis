@@ -38,7 +38,7 @@ source("netflix_analysis.R", echo = FALSE)
 
 I wanted to understand Netflix viewing apart what appears on my own home page. Netflix publishes six-month engagement reports, defining estimated views as hours viewed divided by runtime, not the number of unique viewers [@netflix2024; @netflix2025]. These reports show how title level viewing performance differs but they cannot explain individual viewing decisions.
 
-I used the Netflix dataset from TidyTuesday from July 29, 2025 [@tidytuesday2025]. It covers July 2023 to January 2025, with 36,121 movie rows and 27,803 TV-show rows (63,924 before cleaning). Each source file has eight fields: source, report, title, global availability, release date, hours viewed, runtime, and estimated views. Rows are title-report observations, not necessarily unique titles because a title may appear in more than one period (total 4 periods).
+I used the Netflix dataset from TidyTuesday from July 29, 2025 [@tidytuesday2025]. It covers July 2023 to June 2025, with 36,121 movie rows and 27,803 TV-show rows (63,924 before cleaning). Each source file has eight fields: source, report, title, global availability, release date, hours viewed, runtime, and estimated views. Rows are title-report observations, not necessarily unique titles because a title may appear in more than one period (total 4 periods).
 
 My three questions were: (1) Do newer titles generally receive more views than older ones? (2) Is global availability associated with higher views? (3) How do movies and TV shows compare across reporting periods? I used exploratory data analysis (EDA), regression, and two-way ANOVA to answer these questions, while paying attention to limitations in the data and model assumptions.
 
